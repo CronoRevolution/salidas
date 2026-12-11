@@ -1,0 +1,863 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<script>
+/* Diagnóstico de arranque (igual que la app de CH): si no pinta nada, enseña
+   el error en pantalla para poder hacerle una foto. ES5 a propósito. */
+(function(){
+  var errs=[], inicio=Date.now();
+  function vacia(){var r=document.getElementById("root");return !r||!r.innerHTML;}
+  function show(){
+    if(!document.body){document.addEventListener("DOMContentLoaded",show);return;}
+    var d=document.getElementById("errDiag");
+    if(!d){d=document.createElement("div");d.id="errDiag";
+      d.style.cssText="position:fixed;left:0;right:0;top:0;bottom:0;z-index:99999;background:#fff;color:#000;font:13px/1.4 monospace;padding:12px;white-space:pre-wrap;overflow:auto;border-top:6px solid #c00";
+      document.body.appendChild(d);}
+    d.textContent="⚠ LA APP NO HA PODIDO ARRANCAR\nHaz una foto a esta pantalla y envíasela al cronometrador.\n\nNavegador: "+navigator.userAgent+"\n\n"+errs.join("\n\n");
+  }
+  function anota(t){ if(errs.length<8)errs.push(t); if(vacia()||Date.now()-inicio<3000)show(); }
+  window.onerror=function(m,src,l,c,e){ anota(String(m)+"\n  en "+String(src||"").split("/").pop()+" línea "+l+" col "+c+(e&&e.stack?"\n"+String(e.stack).slice(0,500):"")); };
+  setTimeout(function(){ if(vacia()&&!errs.length){errs.push("La app no ha pintado nada en 6 segundos.");show();} },6000);
+})();
+</script>
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Salidas — Enduro Revolution</title>
+<link rel="manifest" href="./manifest.json"/>
+<meta name="theme-color" content="#0c0c0f"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Salidas"/>
+<link rel="apple-touch-icon" href="./icon-192.png"/>
+<style>
+  :root{ --bg:#0c0c0f; --panel:#17171c; --alt:#1f1f27; --border:#2b2b34;
+         --text:#e8e8ec; --muted:#8a8a95; --red:#c81e1e; --green:#22c55e;
+         --amber:#f59e0b; --cyan:#38bdf8; --okTxt:#04120a; --okSombra:#16853f; }
+  body.claro{ --bg:#f2f4f7; --panel:#ffffff; --alt:#e6e9ee; --border:#c3c9d2;
+         --text:#14161a; --muted:#5a6270; --red:#b91c1c; --green:#15803d;
+         --amber:#b45309; --cyan:#0369a1; --okTxt:#ffffff; --okSombra:#0f5c2e; }
+  *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
+  body{margin:0; background:var(--bg); color:var(--text);
+       font-family:'Segoe UI',system-ui,sans-serif; overscroll-behavior:none;
+       font-variant-numeric:tabular-nums;}
+  .wrap{max-width:640px; margin:0 auto; min-height:100vh; display:flex; flex-direction:column;}
+  header{padding:0.55rem 0.9rem; background:var(--panel); border-bottom:1px solid var(--border);
+         display:flex; align-items:center; position:sticky; top:0; z-index:5;}
+  header .t{font-weight:800; font-size:0.9rem;}
+  header .sub{font-size:0.64rem; color:var(--muted);}
+  .clock{margin-left:auto; text-align:right;}
+  .clock .h{font-size:1.5rem; font-weight:900; font-family:monospace; line-height:1;}
+  .clock .s{font-size:0.58rem; margin-top:2px;}
+  .ok{color:var(--green);} .warn{color:var(--amber);} .bad{color:var(--red);}
+  .tabs{display:grid; grid-template-columns:1fr 1fr; background:var(--panel); border-bottom:1px solid var(--border);
+        position:sticky; top:52px; z-index:4;}
+  .tabs button{background:none; border:none; border-bottom:3px solid transparent; color:var(--muted);
+        padding:0.6rem; font-size:0.85rem; font-weight:800; font-family:inherit; cursor:pointer;}
+  .tabs button.on{color:var(--text); border-bottom-color:var(--red);}
+  main{flex:1; padding:0.9rem;}
+  main>*+*{margin-top:0.8rem;}
+  .card{background:var(--panel); border:1px solid var(--border); border-radius:12px; padding:0.9rem;}
+  label{display:block; font-size:0.66rem; color:var(--muted); font-weight:700;
+        text-transform:uppercase; letter-spacing:0.04em; margin-bottom:0.35rem;}
+  input{width:100%; background:var(--alt); border:1px solid var(--border); color:var(--text);
+        border-radius:8px; padding:0.6rem 0.7rem; font-size:1rem; font-family:inherit;}
+  .mini{font-size:0.66rem; color:var(--muted); line-height:1.4;}
+  .banner{padding:0.5rem 0.8rem; border-radius:8px; font-size:0.74rem; font-weight:700; text-align:center;}
+  .b-warn{background:rgba(245,158,11,0.15); color:var(--amber); border:1px solid var(--amber);}
+  .b-bad{background:rgba(200,30,30,0.15); color:var(--red); border:1px solid var(--red);}
+  .b-ok{background:rgba(34,197,94,0.12); color:var(--green); border:1px solid var(--green);}
+  .btn{background:var(--alt); color:var(--text); border:1px solid var(--border); border-radius:8px;
+       padding:0.55rem 0.8rem; font-size:0.85rem; cursor:pointer; font-family:inherit; font-weight:700;}
+  .btnOk{width:100%; background:var(--green); color:var(--okTxt); border:none; border-radius:12px;
+       padding:1rem; font-size:1.35rem; font-weight:900; cursor:pointer; font-family:inherit;
+       box-shadow:0 5px 0 var(--okSombra);}
+  .btnOk:active{transform:translateY(3px); box-shadow:0 2px 0 var(--okSombra);}
+  .btnNo{background:transparent; color:var(--red); border:1.5px solid var(--red); border-radius:10px;
+       padding:0.55rem 0.7rem; font-size:0.85rem; font-weight:800; cursor:pointer; font-family:inherit;}
+  /* Franja que toca */
+  .franja .cab{display:flex; align-items:baseline; justify-content:space-between;}
+  .franja .hora{font-family:monospace; font-size:2.6rem; font-weight:900; line-height:1;}
+  .cuenta{font-family:monospace; font-size:1.5rem; font-weight:900;}
+  .pilotos{display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); grid-gap:0.7rem; margin-top:0.8rem;}
+  .piloto{background:var(--alt); border:2px solid var(--border); border-radius:12px; padding:0.8rem;}
+  .piloto.sale{border-color:var(--green);}
+  .piloto.nosale{border-color:var(--red); opacity:0.75;}
+  .piloto.presente{border-style:dashed;}
+  .piloto .dor{font-family:monospace; font-size:3.2rem; font-weight:900; line-height:1; color:var(--red);}
+  .piloto .nom{font-weight:800; font-size:1rem; margin-top:0.25rem;}
+  .piloto .cat{font-size:0.72rem; color:var(--muted);}
+  .piloto .acc{margin-top:0.7rem; display:flex; align-items:center;}
+  .piloto .acc>*+*{margin-left:0.5rem;}
+  .estado{font-weight:900; font-size:1rem;}
+  .siguiente{display:flex; align-items:center; flex-wrap:wrap;}
+  .siguiente>*{margin:0 0.6rem 0.3rem 0;}
+  .chip{display:inline-block; padding:0.15rem 0.5rem; border-radius:999px; font-size:0.66rem; font-weight:800;
+        border:1px solid var(--border); background:var(--alt);}
+  .chip.sale{color:var(--green); border-color:var(--green);}
+  .chip.nosale{color:var(--red); border-color:var(--red);}
+  .chip.dns{color:var(--muted);}
+  .chip.pres{color:var(--cyan); border-color:var(--cyan);}
+  .chip.sinllamar{color:var(--amber); border-color:var(--amber);}
+  /* «📣 Llamado» (v1.1): check informativo, solo en este móvil */
+  .llamar{background:transparent; border:1.5px solid var(--border); color:var(--muted); border-radius:8px;
+       padding:0.3rem 0.5rem; font-size:0.78rem; font-weight:800; cursor:pointer; font-family:inherit; white-space:nowrap;}
+  .llamar.toca{border-color:var(--amber); color:var(--amber);}
+  .llamar.hecho{background:var(--cyan); border-color:var(--cyan); color:var(--bg);}
+  /* Listado de llamada */
+  .min{margin-top:0.6rem; border-radius:10px; overflow:hidden; border:1px solid var(--border);}
+  .min .mh{display:flex; align-items:center; padding:0.35rem 0.7rem; background:var(--alt); font-family:monospace; font-weight:900;}
+  .min .mh .q{margin-left:auto; font-family:inherit; font-size:0.66rem; color:var(--muted); font-weight:700;}
+  .min.atiro{border-color:var(--amber);}
+  .min.atiro .mh{background:rgba(245,158,11,0.18);}
+  .min.ahora{border-color:var(--green); border-width:2px;}
+  .min.pasada{opacity:0.55;}
+  .fila{display:flex; align-items:center; padding:0.55rem 0.7rem; background:var(--panel); border-top:1px solid var(--border); cursor:pointer;}
+  .fila>*+*{margin-left:0.6rem;}
+  .fila .d{font-family:monospace; font-weight:900; font-size:1.25rem; min-width:2.8rem; color:var(--red);}
+  .fila .n{flex:1; min-width:0;}
+  .fila .n b{display:block; font-size:0.9rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;}
+  .fila .n span{font-size:0.66rem; color:var(--muted);}
+  .fila.pres{background:rgba(56,189,248,0.09);}
+  .toast{position:fixed; left:50%; bottom:1.2rem; transform:translateX(-50%); background:var(--text); color:var(--bg);
+        padding:0.6rem 1.2rem; border-radius:10px; font-weight:800; font-size:0.95rem; opacity:0; pointer-events:none;
+        transition:opacity 0.2s; z-index:100; max-width:90vw; text-align:center;}
+  .toast.show{opacity:1;}
+</style>
+</head>
+<body>
+<div class="wrap" id="root"></div>
+<div class="toast" id="toast"></div>
+<script src="./lib/firebase-app-compat.js"></script>
+<script src="./lib/firebase-auth-compat.js"></script>
+<script src="./lib/firebase-database-compat.js"></script>
+<script>
+/* ════════════════════════════════════════════════════════════════════════
+   APP DE SALIDAS — Enduro Revolution (v1.0, 08/12/2026)
+   El juez de salida ve los pilotos del minuto que toca y confirma «sale» o
+   «no sale». Cada confirmación va a Firebase (salidas/{código}/{dorsal}) y el
+   programa central la recoge: «no sale» marca DNS; «sale» anota la hora real
+   (solo informativa: NO penaliza ni mueve el horario).
+   El listado de llamada enseña a todos por minuto, con los próximos 10 min
+   resaltados, y deja marcar «en parrilla» (eso no sale del móvil).
+   Funciona sin cobertura: las confirmaciones esperan en el móvil y se suben
+   al volver la señal. Mismo código de acceso que la app de CH.
+   JavaScript compatible con Chrome 72: sin «?.», «??» ni Object.fromEntries.
+   ════════════════════════════════════════════════════════════════════════ */
+const firebaseConfig = {
+  apiKey: "AIzaSyDIpeH0Nj7aXEDcg5a4figmCYCvTL_hpfU",
+  authDomain: "enduro-revolution-live.firebaseapp.com",
+  databaseURL: "https://enduro-revolution-live-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "enduro-revolution-live",
+};
+const APP_VER="1.1";   // súbelo en cada cambio (y CACHE en sw.js)
+const VENTANA_ATIRO=10*60;   // s: minutos que se resaltan para ir llamando
+const GRACIA=120;            // s: una franja sin confirmar sigue en pantalla hasta 2 min después de su hora
+
+// Núcleo de cálculo compartido: NO se toca aquí. Se edita fuentes/nucleo-calculo.js,
+// se reinserta en los programas y se comprueba con fuentes/verificar-nucleo.js.
+/* ═══════════════════════════════════════════════════════════════════════════
+   NÚCLEO DE CÁLCULO — Enduro Revolution
+   ---------------------------------------------------------------------------
+   ÚNICA fuente de verdad para horarios, penalizaciones y reglas de puntuación.
+
+   Este bloque se inserta TAL CUAL en los cuatro programas:
+       · enduro-revolution.html      (app central)
+       · clasificacion-detallada.html (segunda pantalla)
+       · index.html                   (clasificación para el público)
+       · web/ch/index.html            (app de los comisarios, desde la v3.3)
+
+   SIN «?.» NI «??» (25/11/2026): la app de los CH tiene que funcionar en
+   móviles con Chrome 72, que no los entiende, y un solo error de sintaxis
+   tumba el script entero. Escribir «a&&a.b» y «x!=null?x:y».
+
+   Durante mucho tiempo cada uno tuvo su propia copia y las diferencias entre
+   ellas provocaron errores reales en carrera: horas distintas según la
+   pantalla, penalizaciones que no coincidían, vueltas descuadradas. Teniendo
+   un solo original, eso no puede volver a ocurrir.
+
+   NO EDITAR ESTE BLOQUE DENTRO DE UN HTML. Se edita en nucleo-calculo.js y se
+   vuelve a insertar en los tres. Cualquier cambio suelto se perderá.
+
+   Reglas de enduro que implementa:
+     · Las penalizaciones de control horario se cuentan POR MINUTOS COMPLETOS:
+       entrar en cualquier segundo del minuto previsto no penaliza.
+     · El encadenado de horas previstas también trunca al minuto.
+     · Los pilotos que no salen ocupan su hueco en el horario: si se les quita,
+       todos los que salen después se adelantan indebidamente.
+     · Un piloto puede llevar un número de vueltas propio, distinto al de su
+       categoría (grupos que corren una vuelta menos).
+     · Opcionalmente, el último control horario de cada piloto no penaliza por
+       adelantarse: con su carrera terminada no tiene sentido hacerle esperar.
+   ═══════════════════════════════════════════════════════════════════════════ */
+
+const parseT=(str)=>{
+  if(!str)return null;
+  const s=String(str).trim();
+  const parts=s.split(":").map(p=>parseFloat(p));
+  if(parts.some(isNaN))return null;
+  if(parts.length===3)return parts[0]*3600+parts[1]*60+parts[2];
+  if(parts.length===2){
+    // Con decimal → tiempo de vuelta en MM:SS.mmm (ej. "1:23.456")
+    // Sin decimal → siempre HH:MM (ej. "10:15")
+    if(s.includes("."))return parts[0]*60+parts[1];
+    return parts[0]*3600+parts[1]*60;
+  }
+  return null;
+};
+
+const fmtHHMM=(s)=>{
+  if(s==null||isNaN(s))return"--:--";
+  const a=((Math.round(s)%86400)+86400)%86400;
+  return`${Math.floor(a/3600).toString().padStart(2,"0")}:${Math.floor((a%3600)/60).toString().padStart(2,"0")}`;
+};
+
+const fmtHHMMSS=(s)=>{
+  if(s==null||isNaN(s))return"--:--:--";
+  const a=((Math.round(s)%86400)+86400)%86400;
+  return`${Math.floor(a/3600).toString().padStart(2,"0")}:${Math.floor((a%3600)/60).toString().padStart(2,"0")}:${(Math.floor(a)%60).toString().padStart(2,"0")}`;
+};
+
+const getNumLaps=(rider,cfg)=>{
+  // Excepción por piloto: permite que un grupo concreto haga más o menos
+  // vueltas que su categoría SIN tocar categorías ni horarios de salida
+  // (el orden de salida no depende del número de vueltas).
+  const propio=parseInt((rider&&rider.numLaps)||"");
+  if(propio>0)return propio;
+  const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
+  return parseInt((cat&&cat.numLaps)||"")||parseInt(cfg.numLaps)||1;
+};
+
+const getCHLaps=(rider,cfg)=>{
+  const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
+  const v=parseInt((cat&&cat.chLaps)||"");
+  const nL=getNumLaps(rider,cfg);
+  return (v>0)?Math.min(v,nL):nL;
+};
+
+const lapHasCH=(rider,cfg,lap)=>lap<=getCHLaps(rider,cfg);
+
+const getCHTime=(rider,cfg,lap,ctrl)=>{
+  const k=`${lap}-${ctrl}`;
+  const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
+  const cv=cat&&cat.chtimes?cat.chtimes[k]:undefined;if(cv&&!isNaN(parseFloat(cv)))return parseFloat(cv);
+  const gv=cfg.defaultCHTimes?cfg.defaultCHTimes[k]:undefined;if(gv&&!isNaN(parseFloat(gv)))return parseFloat(gv);
+  return 30;
+};
+
+const stageScores=(cfg,s,l,cat)=>{
+  // Per-category override first, then global, then default true
+  if(cat&&cat.stageScoring){
+    const v=cat.stageScoring[`s${s}-l${l}`];
+    if(v!==undefined)return!!v;
+  }
+  const v=cfg.stageScoring?cfg.stageScoring[`s${s}-l${l}`]:undefined;
+  return v===undefined?true:!!v;
+};
+
+const getActualStart=(rider,timing)=>{
+  const v=timing&&timing[rider.id]?timing[rider.id].actualStart:undefined;
+  return v?parseT(v):null;
+};
+
+const getStartPenalty=(rider,timing)=>{
+  const a=getActualStart(rider,timing);
+  return a!=null?Math.max(0,a-rider.startSecs):0;
+};
+
+const computeSchedule=(riders,cfg)=>{
+  if(!riders.length)return[];
+  const cats=cfg.categories||[];
+  const catOrd=cats.map(c=>c.name);
+  const groups={};catOrd.forEach(n=>{groups[n]=[];});
+  const unknown=[];
+  riders.forEach(r=>{
+    if(groups[r.categoria])groups[r.categoria].push(r);else unknown.push(r);
+  });
+  const ordered=[];
+  catOrd.forEach(name=>{
+    const cat=cats.find(c=>c.name===name);
+    const members=[...(groups[name]||[])];
+    members.sort((a,b)=>parseInt(a.dorsal,10)-parseInt(b.dorsal,10));
+    if(cat&&cat.reverseTop10){
+      const top=members.filter(r=>parseInt(r.dorsal,10)<=10);
+      const rest=members.filter(r=>parseInt(r.dorsal,10)>10);
+      top.reverse();
+      ordered.push(...top,...rest);
+    }else{ordered.push(...members);}
+  });
+  unknown.sort((a,b)=>parseInt(a.dorsal,10)-parseInt(b.dorsal,10));
+  ordered.push(...unknown);
+  const _st=parseT(cfg.startTime);const base=_st!=null?_st:(10*3600+15*60);
+  const cad=(parseInt(cfg.cadence)||1)*60;
+  const grp=Math.max(1,parseInt(cfg.groupSize)||1);
+  // Asignar horas de salida en cola continua: el cambio de categoría NO
+  // introduce un salto. Si la cadencia es 1 min y el grupo 2, salen 2 pilotos
+  // por minuto sin interrupción aunque cambie la categoría a mitad del minuto.
+  // El orden de las categorías se mantiene (lo decide `ordered` arriba).
+  // PAUSA ENTRE CATEGORÍAS (v3.50): cat.pausaTras = minutos de hueco entre el
+  // último piloto de esa categoría y el primero de la siguiente. Con pausa, la
+  // nueva categoría empieza franja propia (no comparte minuto con la anterior):
+  // último Senior 10:20, pausa 1 → primer Junior 10:22 (cadencia 1). Si entre
+  // dos categorías con pilotos hay alguna vacía, se suman sus pausas.
+  const posCat={};catOrd.forEach((n,i)=>{if(posCat[n]==null)posCat[n]=i;});
+  const pausaEntre=(a,b)=>{
+    const i=posCat[a],j=posCat[b];
+    if(i==null)return 0;
+    const fin=j==null?catOrd.length:j;
+    let m=0;
+    for(let k=i;k<fin;k++){const c=cats[k];const v=c?parseFloat(c.pausaTras):0;if(v>0)m+=v;}
+    return m;
+  };
+  const result=[];
+  let cursor=base,enFranja=0;
+  for(let idx=0;idx<ordered.length;idx++){
+    const rider=ordered[idx];
+    if(idx>0){
+      const prev=ordered[idx-1];
+      const cambio=prev.categoria!==rider.categoria;
+      const pausa=cambio?pausaEntre(prev.categoria,rider.categoria):0;
+      // cfg.catMinutoNuevo (v3.50): al cambiar de categoría se empieza franja
+      // nueva aunque la anterior no esté llena (el 7º de un grupo de 2 sale solo).
+      if(pausa>0||(cambio&&cfg.catMinutoNuevo)){cursor+=cad+Math.round(pausa*60);enFranja=0;}
+      // Sin pausa: avanza una franja de cadencia cada `grp` pilotos consecutivos
+      else if(enFranja>=grp){cursor+=cad;enFranja=0;}
+    }
+    enFranja++;
+    // Hora CONGELADA: con la carrera ya arrancada, la salida de un piloto no
+    // debe moverse aunque se reorganicen categorías. Si tiene _startFixed, ese
+    // valor manda y el cálculo automático se ignora para él.
+    const fija=rider._startFixed;
+    if(fija!=null&&!isNaN(parseInt(fija))){
+      const f=parseInt(fija);
+      result.push({...rider,startSecs:f,startStr:fmtHHMM(f)});
+      continue;
+    }
+    const offset=rider._startOffset||0;
+    result.push({...rider,startSecs:cursor+offset,startStr:fmtHHMM(cursor+offset)});
+  }
+  return result;
+};
+
+const getExpected=(rider,cfg,timing)=>{
+  const nL=getNumLaps(rider,cfg),nC=parseInt(cfg.numTimeControls)||1;
+  // Última vuelta CON control horario de ESTE piloto: puede diferir entre
+  // categorías y, con excepciones individuales, incluso entre pilotos.
+  const ultLapCH=Math.min(getCHLaps(rider,cfg),nL);
+  // ¿Se permite adelantarse sin penalizar en el último CH? Opción de carrera.
+  const sinPenalAdelanto=!!cfg.ultimoCHSinAdelanto;
+  const res={};
+  // Si hay hora real de salida, las horas previstas se recalculan desde ella
+  const _as=getActualStart(rider,timing);const base=_as!=null?_as:rider.startSecs;
+  let cur=base;
+  for(let lap=1;lap<=nL;lap++){
+    if(!lapHasCH(rider,cfg,lap))continue; // vuelta sin control horario: no entra en previstos
+    res[lap]={};
+    for(let ctrl=1;ctrl<=nC;ctrl++){
+      const secTime=getCHTime(rider,cfg,lap,ctrl)*60;
+      const exp=cur+secTime;
+      const stored=timing&&timing[rider.id]?timing[rider.id][`${lap}-${ctrl}`]:undefined;
+      const actualSecs=stored&&stored.actual?parseT(stored.actual):null;
+      // PENALIZACIÓN AL MINUTO (regla de enduro): entrar en cualquier segundo
+      // del minuto previsto NO penaliza. Si el CH es a las 10:22, entrar a las
+      // 10:22:00 o a las 10:22:59 es igual de puntual. Por eso comparamos
+      // minutos completos, truncando los segundos de ambas horas.
+      const alMinuto=(s)=>Math.floor(s/60)*60;
+      const diff=actualSecs!=null?(alMinuto(actualSecs)-alMinuto(exp)):0;
+      // ÚLTIMO CH DEL PILOTO: al terminar su carrera no tiene sentido hacerle
+      // esperar, así que si está activado se permite adelantarse sin penalizar
+      // (llegar tarde sí penaliza). Cada piloto tiene su propio "último CH":
+      // depende de sus vueltas con CH, que varían por categoría e incluso por
+      // excepción individual.
+      const esUltimoCH=(lap===ultLapCH&&ctrl===nC);
+      const penal=(esUltimoCH&&sinPenalAdelanto)?Math.max(0,diff):Math.abs(diff);
+      res[lap][ctrl]={expected:exp,actualSecs,actualStr:(stored&&stored.actual)||"",
+        penalty:penal,diff,entered:actualSecs!=null,ultimoCH:esUltimoCH};
+      // El encadenado de la siguiente previsión también va AL MINUTO: el
+      // reglamento cuenta el CH como el minuto en que se pasa, así que los
+      // segundos no deben arrastrarse ni desplazar las previsiones siguientes.
+      cur=actualSecs!=null?alMinuto(actualSecs):exp;
+    }
+  }
+  return res;
+};
+
+const checkAutoDsq=(rider,cfg,timing)=>{
+  // Retirado manda sobre la descalificación por horario (11/12/2026, Pablo):
+  // un piloto marcado R no pasa a DSQ aunque llegue fuera de control horario.
+  if(timing&&timing[rider.id]&&timing[rider.id].status==="dnf")return{autoDsq:false,reason:""};
+  const nL=getNumLaps(rider,cfg), nC=parseInt(cfg.numTimeControls)||1;
+  let cur=rider.startSecs; // siempre desde la hora prevista original
+  for(let lap=1;lap<=nL;lap++){
+    if(!lapHasCH(rider,cfg,lap))continue; // sin CH: no se evalúa descalificación por horario
+    for(let ctrl=1;ctrl<=nC;ctrl++){
+      cur+=getCHTime(rider,cfg,lap,ctrl)*60;
+      const stored=timing&&timing[rider.id]?timing[rider.id][`${lap}-${ctrl}`]:undefined;
+      const actualSecs=stored&&stored.actual?parseT(stored.actual):null;
+      if(actualSecs!=null){
+        const diff=actualSecs-cur;
+        if(diff>30*60){
+          return{autoDsq:true,reason:`CH${ctrl} V${lap}: +${Math.floor(diff/60)}'${(diff%60).toString().padStart(2,"0")}"`};
+        }
+      }
+    }
+  }
+  return{autoDsq:false,reason:""};
+};
+
+/* Tiempo de una crono tal y como cuenta para la clasificación: lo puesto a
+   mano (timing.crono_s_l) manda sobre lo que llegó del BACK o del decoder.
+   Devuelve el texto tal cual ("6:39.825") o null. Todas las vistas deben leer
+   el tiempo por aquí: la pestaña Clasificación lo leía directamente de
+   stageData y en Sotopalacios dio un total distinto del resto (dorsal 15). */
+const tiempoCronoRaw=(rider,s,l,timing,stageData)=>{
+  const t=timing&&timing[rider.id]&&timing[rider.id][`crono_${s}_${l}`];
+  const ov=t&&t.actual;
+  if(ov)return ov;
+  const sd=stageData&&stageData[`stage_${s}`];
+  return(sd&&sd[rider.dorsal]&&sd[rider.dorsal][l])||null;
+};
+
+/* Diferencias de cada piloto con el anterior clasificado y con el primero de
+   su categoría. Recibe las filas YA ORDENADAS como se enseñan, cada una con:
+     ranked  — si tiene posición (los que no, ni dan ni reciben diferencia)
+     total   — segundos, penalizaciones incluidas
+     hechos  — cronos completados (contarCronosHechos)
+   Solo se compara a pilotos con los MISMOS cronos hechos: entre uno que lleva
+   tres tramos y otro que lleva dos, la resta no significa nada. En ese caso, y
+   para el primero, la diferencia es null (se pinta «—»). Una diferencia
+   negativa tampoco tiene sentido en una lista ordenada: también null.
+   Devuelve [{ant, primero}] en segundos, en el mismo orden que la entrada. */
+const calcDiferencias=(filas)=>{
+  let prev=null, lider=null;
+  return filas.map(f=>{
+    if(!f||!f.ranked)return{ant:null,primero:null};
+    const cmp=(o)=>{
+      if(!o||o.hechos!==f.hechos)return null;
+      const d=f.total-o.total;
+      return d>=0?d:null;
+    };
+    const res=lider?{ant:cmp(prev),primero:cmp(lider)}:{ant:null,primero:null};
+    if(!lider)lider=f;
+    prev=f;
+    return res;
+  });
+};
+
+/* Cuántos cronos ha completado un piloto en total (sumando todas las vueltas).
+   Sirve para ordenar la clasificación con más finura que contando vueltas: dos
+   pilotos en la misma vuelta pueden llevar distinto número de cronos hechos, y
+   quien lleva más va por delante. */
+const contarCronosHechos=(rider,cfg,timing,stageData,nS)=>{
+  const nL=getNumLaps(rider,cfg);
+  const cat=(cfg.categories||[]).find(c=>c.name===rider.categoria);
+  let n=0;
+  for(let l=1;l<=nL;l++){
+    for(let s=1;s<=nS;s++){
+      if(!stageScores(cfg,s,l,cat))continue;
+      const ov=timing&&timing[rider.id]&&timing[rider.id][`crono_${s}_${l}`]&&timing[rider.id][`crono_${s}_${l}`].actual;
+      const raw=ov||(stageData&&stageData[`stage_${s}`]&&stageData[`stage_${s}`][rider.dorsal]&&stageData[`stage_${s}`][rider.dorsal][l]);
+      if(raw)n++;
+    }
+  }
+  return n;
+};
+
+
+// ── Almacenamiento local ─────────────────────────────────────────────────
+const LS_SETUP="sal_setup", LS_LIVE="sal_live", LS_REG="sal_reg", LS_PRES="sal_pres", LS_TEMA="sal_tema";
+function load(k){ try{return JSON.parse(localStorage.getItem(k));}catch(e){return null;} }
+function save(k,v){ try{localStorage.setItem(k,JSON.stringify(v));}catch(e){} }
+function esc(t){ return String(t==null?"":t).replace(/[&<>"]/g,function(c){return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c];}); }
+const p2=function(n){return String(n).padStart(2,"0");};
+
+let setup=load(LS_SETUP);                // {codigo, juez}
+let live=load(LS_LIVE)||{};              // {config, riders, ts}
+// Registro local: {clave:"codigo|fecha", d:{dorsal:{estado,horaMs,ts,juez,synced}}}
+let reg=load(LS_REG)||{clave:"",d:{}};
+let presentes=load(LS_PRES)||{clave:"",d:{}};
+let remoto={};                           // lo que hay en Firebase para este código
+let vista="salida";
+let busca="";
+
+// ── Firebase ─────────────────────────────────────────────────────────────
+let db=null, conectado=false, autenticado=false, clockOffset=0, clockState="pending", codigoServidor=null;
+let ultimaLecturaFB=0;
+try{
+  firebase.initializeApp(firebaseConfig);
+  db=firebase.database();
+  firebase.auth().onAuthStateChanged(function(u){ autenticado=!!u; if(autenticado) sincronizar(); render(); });
+  let authEnCurso=false;
+  const intentarAuth=function(n){
+    if(autenticado||authEnCurso) return;
+    authEnCurso=true;
+    firebase.auth().signInAnonymously().then(function(){authEnCurso=false;}).catch(function(){
+      authEnCurso=false; setTimeout(function(){intentarAuth((n||0)+1);}, Math.min(3000*((n||0)+1),30000));
+    });
+  };
+  window.addEventListener("online",function(){ intentarAuth(0); sincronizar(); });
+  intentarAuth(0);
+  db.ref(".info/connected").on("value",function(s){ conectado=!!s.val(); if(conectado) sincronizar(); render(); });
+  db.ref(".info/serverTimeOffset").on("value",function(s){
+    const off=s.val();
+    if(typeof off==="number"){ ultimaLecturaFB=Date.now(); clockOffset=off; const a=Math.abs(off);
+      clockState=a<2000?"ok":a<10000?"warn":"bad"; }
+  });
+  db.ref("chConfig/codigo").on("value",function(s){ ultimaLecturaFB=Date.now(); codigoServidor=s.val()?String(s.val()):""; render(); },function(){});
+  db.ref("live/config").on("value",function(s){ if(s.val()){ ultimaLecturaFB=Date.now(); live.config=s.val(); live.ts=Date.now(); save(LS_LIVE,live); render(); } },function(){});
+  db.ref("live/riders").on("value",function(s){ const v=s.val(); if(v){ ultimaLecturaFB=Date.now();
+    live.riders=Array.isArray(v)?v.filter(Boolean):Object.keys(v).map(function(k){return v[k];}); live.ts=Date.now(); save(LS_LIVE,live); render(); } },function(){});
+}catch(e){ console.warn("Firebase",e); }
+setTimeout(function(){ if(clockState==="pending"){ clockState="bad"; render(); } },60000);
+function horaOficialMs(){ return Date.now()+clockOffset; }
+function hayConexion(){ return conectado || (Date.now()-ultimaLecturaFB<60000); }
+function hoyISO(){ const d=new Date(horaOficialMs()); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+function isoDe(ms){ const d=new Date(ms); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+function fechaCarrera(){ return (live.config&&live.config.date)||hoyISO(); }
+function fmtHMS(ms){ const d=new Date(ms); return p2(d.getHours())+":"+p2(d.getMinutes())+":"+p2(d.getSeconds()); }
+function segDia(ms){ const d=new Date(ms); return d.getHours()*3600+d.getMinutes()*60+d.getSeconds()+d.getMilliseconds()/1000; }
+function fmtDur(s){ s=Math.round(Math.abs(s)); const h=Math.floor(s/3600), m=Math.floor(s%3600/60), x=s%60;
+  return h?h+":"+p2(m)+":"+p2(x):m+":"+p2(x); }
+
+// El registro y los «📣 llamado» son de UNA carrera (código + fecha): al
+// cambiar de carrera se empieza limpio, como la app de CH desde la v3.9.
+function claveCarrera(){ return (setup?setup.codigo:"")+"|"+fechaCarrera(); }
+function asegurarClave(){
+  const k=claveCarrera();
+  if(reg.clave!==k){ reg={clave:k,d:{}}; save(LS_REG,reg); }
+  if(presentes.clave!==k){ presentes={clave:k,d:{}}; save(LS_PRES,presentes); }
+}
+
+let refRemoto=null;
+function escucharRemoto(){
+  if(!db||!setup) return;
+  if(refRemoto) refRemoto.off();
+  refRemoto=db.ref("salidas/"+encodeURIComponent(setup.codigo));
+  refRemoto.on("value",function(s){
+    ultimaLecturaFB=Date.now();
+    const v=s.val()||{}, fecha=fechaCarrera(), r={};
+    // Lo de otra carrera con el mismo código no cuenta.
+    Object.keys(v).forEach(function(k){ const x=v[k]; if(x&&x.horaMs&&isoDe(x.horaMs)===fecha) r[String(x.dorsal)]=x; });
+    remoto=r; render();
+  },function(){});
+}
+
+// Estado que vale para un dorsal: lo local sin subir manda; si no, Firebase.
+function estadoDe(dorsal){
+  const l=reg.d[String(dorsal)];
+  if(l&&!l.synced) return l.estado?l:null;
+  return remoto[String(dorsal)]||null;
+}
+function pendientesSubir(){ return Object.keys(reg.d).filter(function(k){return !reg.d[k].synced;}).length; }
+
+function marcar(dorsal,estado){
+  asegurarClave();
+  const ahora=horaOficialMs();
+  reg.d[String(dorsal)]={estado:estado,horaMs:estado?ahora:null,ts:Date.now(),juez:(setup&&setup.juez)||"",synced:false,
+    clockState:clockState};
+  save(LS_REG,reg);
+  if(navigator.vibrate) try{navigator.vibrate(estado==="sale"?40:[30,60,30]);}catch(e){}
+  sincronizar(); render();
+}
+
+let subiendo=false;
+function sincronizar(){
+  if(!db||!setup||!autenticado||subiendo) return;
+  const base="salidas/"+encodeURIComponent(setup.codigo)+"/";
+  const ks=Object.keys(reg.d).filter(function(k){return !reg.d[k].synced;});
+  if(!ks.length) return;
+  subiendo=true;
+  Promise.all(ks.map(function(k){
+    const x=reg.d[k], ts=x.ts;
+    const op=x.estado
+      ? db.ref(base+encodeURIComponent(k)).set({dorsal:k,estado:x.estado,horaMs:Math.round(x.horaMs),ts:x.ts,
+          juez:(x.juez||"").slice(0,80),clockState:String(x.clockState||"").slice(0,16)})
+      : db.ref(base+encodeURIComponent(k)).remove();
+    return op.then(function(){ if(reg.d[k]&&reg.d[k].ts===ts){ reg.d[k].synced=true; } });
+  })).then(function(){ subiendo=false; save(LS_REG,reg); render();
+      // Lo confirmado MIENTRAS se subía esto se sube ya, no al siguiente reintento.
+      if(pendientesSubir()) sincronizar(); })
+    .catch(function(){ subiendo=false; save(LS_REG,reg); render(); setTimeout(sincronizar,5000); });
+}
+setInterval(sincronizar,15000);
+
+// ── Horario ───────────────────────────────────────────────────────────────
+// Franjas = grupos de pilotos con la misma hora de salida, con el MISMO
+// cálculo que el programa central (núcleo compartido).
+function franjas(){
+  if(!live.config||!Array.isArray(live.riders)||!live.riders.length) return [];
+  let sch=[];
+  try{ sch=computeSchedule(live.riders,live.config); }catch(e){ return []; }
+  const m={}, orden=[];
+  sch.forEach(function(r){ const k=r.startSecs; if(!m[k]){ m[k]=[]; orden.push(k); } m[k].push(r); });
+  orden.sort(function(a,b){return a-b;});
+  return orden.map(function(t){ return {t:t, rs:m[t]}; });
+}
+function resuelto(r){ return r.dns || !!estadoDe(r.dorsal); }
+// «📣 Llamado» (v1.1, 08/12/2026): el juez marca a quién ha llamado ya para
+// que entre a por la moto al parque cerrado. Solo informativo y solo en este
+// móvil: no sube a Firebase ni llega al programa.
+function llamado(r){ return presentes.d[String(r.dorsal)]||0; }
+function btnLlamar(r,f,ahora){
+  const t=llamado(r);
+  if(t) return '<button class="llamar hecho" data-a="llamar" data-d="'+esc(r.dorsal)+'" title="Llamado a las '+fmtHMS(t)+'. Toca para quitarlo">📣 '+fmtHMS(t).slice(0,5)+'</button>';
+  const toca=f.t<=ahora+VENTANA_ATIRO;
+  return '<button class="llamar'+(toca?" toca":"")+'" data-a="llamar" data-d="'+esc(r.dorsal)+'">📣 Llamar</button>';
+}
+// Pilotos por salir en los próximos minutos y cuántos están llamados.
+function cuentaLlamados(fs,ahora){
+  let n=0,ll=0;
+  fs.forEach(function(f){ if(f.t<ahora-GRACIA||f.t>ahora+VENTANA_ATIRO) return;
+    f.rs.forEach(function(r){ if(resuelto(r)) return; n++; if(llamado(r)) ll++; }); });
+  return {n:n,ll:ll};
+}
+function htmlCuentaLlamados(fs,ahora,conBoton){
+  const c=cuentaLlamados(fs,ahora);
+  if(!c.n) return "";
+  const todos=c.ll===c.n;
+  return '<div class="banner '+(todos?"b-ok":"b-warn")+'" style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap">'+
+    '<span>📣 Próximos '+(VENTANA_ATIRO/60)+' min: <b>'+c.ll+' de '+c.n+'</b> llamados</span>'+
+    (conBoton&&!todos?'<button class="btn" data-a="vista" data-v="lista" style="margin-left:0.6rem;padding:0.3rem 0.6rem">Ir a llamar</button>':'')+'</div>';
+}
+// Franja que toca: la primera con alguien sin confirmar cuya hora no pasó
+// hace más de GRACIA. Las anteriores sin confirmar van al aviso de arriba.
+function franjaActual(fs,ahora){
+  for(let i=0;i<fs.length;i++){
+    const f=fs[i];
+    if(f.rs.some(function(r){return !resuelto(r);}) && f.t>=ahora-GRACIA) return i;
+  }
+  return -1;
+}
+
+// ── Tema y pantalla encendida ─────────────────────────────────────────────
+let tema=(function(){ try{return localStorage.getItem(LS_TEMA)||"auto";}catch(e){return "auto";} })();
+function aplicarTema(){
+  const claro=tema==="claro"||(tema==="auto"&&window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches);
+  document.body.classList.toggle("claro",claro);
+}
+let wake=null;
+function pantallaEncendida(){
+  try{ if(navigator.wakeLock&&document.visibilityState==="visible"&&!wake)
+    navigator.wakeLock.request("screen").then(function(w){ wake=w; w.addEventListener("release",function(){wake=null;}); }).catch(function(){}); }catch(e){}
+}
+document.addEventListener("visibilitychange",pantallaEncendida);
+
+function toast(t){ const el=document.getElementById("toast"); el.textContent=t; el.classList.add("show");
+  clearTimeout(toast._t); toast._t=setTimeout(function(){el.classList.remove("show");},1800); }
+
+// ── Pintar ────────────────────────────────────────────────────────────────
+function htmlCabecera(){
+  const n=pendientesSubir();
+  const con=hayConexion();
+  const rel=clockState==="ok"?'<span class="ok">hora oficial</span>':clockState==="warn"?'<span class="warn">reloj ±</span>':
+    clockState==="bad"?'<span class="bad">reloj sin sincronizar</span>':'<span class="warn">sincronizando…</span>';
+  return '<header><div><div class="t">🏁 Salidas</div><div class="sub">'+esc((live.config&&live.config.name)||"sin carrera")+
+    ' · cód '+esc(setup.codigo)+' · v'+APP_VER+'</div>'+
+    '<div class="sub">'+(con?'<span class="ok">● conectado</span>':'<span class="warn">● sin cobertura</span>')+
+    (n?' · <span class="warn">'+n+' sin subir</span>':'')+'</div></div>'+
+    '<div class="clock"><div class="h" id="reloj">'+fmtHMS(horaOficialMs())+'</div><div class="s">'+rel+'</div></div>'+
+    '<button class="btn" data-a="menu" style="margin-left:0.6rem;padding:0.35rem 0.55rem">⋯</button></header>'+
+    '<div class="tabs"><button data-a="vista" data-v="salida" class="'+(vista==="salida"?"on":"")+'">Salida</button>'+
+    '<button data-a="vista" data-v="lista" class="'+(vista==="lista"?"on":"")+'">Llamada (lista)</button></div>';
+}
+function avisosCarrera(){
+  let h="";
+  if(codigoServidor&&setup.codigo!==codigoServidor) h+='<div class="banner b-bad">El código de la carrera es ahora '+esc(codigoServidor)+
+    '. Este móvil usa '+esc(setup.codigo)+': lo que confirmes no le llega al programa. <button class="btn" data-a="cambiarCodigo">Usar '+esc(codigoServidor)+'</button></div>';
+  if(live.config&&live.config.date&&live.config.date!==hoyISO()) h+='<div class="banner b-warn">La carrera publicada es del '+
+    esc(live.config.date.split("-").reverse().join("/"))+', no de hoy. Puede que el programa aún no haya publicado la de hoy.</div>';
+  return h;
+}
+function htmlPiloto(r,grande){
+  const e=estadoDe(r.dorsal);
+  const pres=!!llamado(r);
+  let cls="piloto"+(e?" "+e.estado:r.dns?" nosale":"")+(pres&&!e?" presente":"");
+  let acc;
+  // Lo que ha marcado el juez va primero: un «no sale» pone DNS en el programa
+  // y, si mandara el DNS, desaparecería el botón de deshacer.
+  if(e&&e.estado==="sale"){
+    const ret=segDia(e.horaMs)-r.startSecs;
+    acc='<span class="estado ok">✓ Salió '+fmtHMS(e.horaMs)+'</span>'+(ret>=60?' <span class="chip nosale" style="color:var(--amber);border-color:var(--amber)">+'+fmtDur(ret)+' tarde</span>':'')+
+      '<button class="btn" data-a="deshacer" data-d="'+esc(r.dorsal)+'" style="margin-left:auto">↺</button>';
+  }else if(e&&e.estado==="nosale"){
+    acc='<span class="estado bad">✗ No sale</span><button class="btn" data-a="deshacer" data-d="'+esc(r.dorsal)+'" style="margin-left:auto">↺</button>';
+  }else if(r.dns){
+    acc='<span class="estado bad">DNS (marcado en el programa)</span>';
+  }else{
+    acc=grande?'<button class="btnOk" data-a="sale" data-d="'+esc(r.dorsal)+'">✓ SALE</button>'+
+      '<button class="btnNo" data-a="nosale" data-d="'+esc(r.dorsal)+'">✗ No sale</button>'
+      :'<button class="btn" data-a="sale" data-d="'+esc(r.dorsal)+'">✓ Sale</button><button class="btnNo" data-a="nosale" data-d="'+esc(r.dorsal)+'">✗</button>';
+  }
+  return '<div class="'+cls+'"><div style="display:flex;align-items:flex-start"><div class="dor">'+esc(r.dorsal)+'</div>'+
+    (!e&&!r.dns?(pres?'<span class="chip pres" style="margin-left:auto">📣 llamado '+fmtHMS(llamado(r)).slice(0,5)+'</span>'
+      :'<span class="chip sinllamar" style="margin-left:auto">sin llamar</span>'):'')+'</div>'+
+    '<div class="nom">'+esc(r.fullName)+'</div><div class="cat">'+esc(r.categoria||"")+(r.club?" · "+esc(r.club):"")+'</div>'+
+    '<div class="acc">'+acc+'</div></div>';
+}
+function htmlSalida(){
+  const fs=franjas();
+  if(!fs.length) return '<div class="card"><div class="mini">'+(db?(live.config?"La carrera publicada no tiene pilotos todavía.":"Esperando los datos de la carrera…"):
+    "Sin conexión con el servidor y sin datos guardados: abre la app una vez con cobertura.")+'</div></div>';
+  const ahora=segDia(horaOficialMs());
+  const i=franjaActual(fs,ahora);
+  // Sin confirmar que ya se quedaron atrás
+  const atras=[];
+  fs.forEach(function(f,k){ if(i>=0&&k>=i) return; if(f.t<ahora-GRACIA||i<0) f.rs.forEach(function(r){ if(!resuelto(r)&&f.t<=ahora) atras.push({f:f,r:r}); }); });
+  let h="";
+  if(atras.length) h+='<div class="banner b-warn">'+atras.length+' piloto'+(atras.length>1?"s":"")+' de minutos anteriores sin confirmar: '+
+    atras.slice(0,8).map(function(x){return '#'+esc(x.r.dorsal);}).join(", ")+(atras.length>8?"…":"")+
+    ' <button class="btn" data-a="vista" data-v="lista">Ver en la lista</button></div>';
+  if(i<0){
+    const sale=Object.keys(remoto).length+Object.keys(reg.d).length;
+    return h+'<div class="card" style="text-align:center"><div style="font-size:2rem">🏁</div><div style="font-weight:800">Ya no quedan salidas por dar</div>'+
+      '<div class="mini">'+(sale?"Revisa la lista si falta alguno por confirmar.":"")+'</div></div>';
+  }
+  const f=fs[i], sig=fs[i+1];
+  const pend=f.rs.filter(function(r){return !resuelto(r);});
+  h+='<div class="card franja" id="franja"><div class="cab"><div><div class="mini">SALIDA DE LAS</div><div class="hora">'+fmtHHMM(f.t)+'</div></div>'+
+    '<div style="text-align:right"><div class="mini" id="cuentaTxt"></div><div class="cuenta" id="cuenta"></div></div></div>'+
+    '<div class="pilotos">'+f.rs.map(function(r){return htmlPiloto(r,true);}).join("")+'</div>'+
+    (pend.length>1?'<button class="btn" data-a="salenTodos" data-t="'+f.t+'" style="width:100%;margin-top:0.7rem;padding:0.8rem;font-size:1rem;color:var(--green);border-color:var(--green)">✓ Salen los '+pend.length+'</button>':'')+
+    '</div>';
+  if(sig) h+='<div class="card"><div class="mini" style="margin-bottom:0.35rem">DESPUÉS · '+fmtHHMM(sig.t)+'</div><div class="siguiente">'+
+    sig.rs.map(function(r){ const e=estadoDe(r.dorsal);
+      return '<span><b style="font-family:monospace;font-size:1.15rem;color:var(--red)">#'+esc(r.dorsal)+'</b> '+esc(r.fullName)+
+        (e||r.dns?(r.dns&&!e?' <span class="chip dns">DNS</span>':''):' '+btnLlamar(r,sig,ahora))+'</span>'; }).join("")+'</div></div>';
+  h+=htmlCuentaLlamados(fs,ahora,true);
+  return h;
+}
+function htmlLista(){
+  const fs=franjas();
+  if(!fs.length) return '<div class="card"><div class="mini">Sin datos de la carrera todavía.</div></div>';
+  const ahora=segDia(horaOficialMs());
+  const i=franjaActual(fs,ahora);
+  const tActual=i>=0?fs[i].t:Infinity;
+  const q=busca.trim().toLowerCase();
+  const total=fs.reduce(function(a,f){return a+f.rs.length;},0);
+  const nSale=fs.reduce(function(a,f){return a+f.rs.filter(function(r){const e=estadoDe(r.dorsal);return e&&e.estado==="sale";}).length;},0);
+  const nNo=fs.reduce(function(a,f){return a+f.rs.filter(function(r){const e=estadoDe(r.dorsal);return r.dns||(e&&e.estado==="nosale");}).length;},0);
+  let h='<div class="card" style="padding:0.6rem"><input id="busca" placeholder="Buscar dorsal o nombre" value="'+esc(busca)+'" inputmode="search"/>'+
+    '<div class="mini" style="margin-top:0.4rem">'+total+' pilotos · <span class="ok">'+nSale+' salidos</span> · <span class="bad">'+nNo+' no salen</span> · '+
+    (total-nSale-nNo)+' por salir. <b>📣 Llamar</b> marca a quién has avisado ya (solo en este móvil, no llega al programa). En naranja, los próximos '+(VENTANA_ATIRO/60)+' min.</div></div>'+
+    htmlCuentaLlamados(fs,ahora,false);
+  fs.forEach(function(f){
+    const rs=q?f.rs.filter(function(r){return String(r.dorsal).toLowerCase().indexOf(q)===0||String(r.fullName||"").toLowerCase().indexOf(q)>=0;}):f.rs;
+    if(!rs.length) return;
+    const pasada=f.rs.every(resuelto)&&f.t<tActual;
+    const cls="min"+(f.t===tActual?" ahora":"")+(!pasada&&f.t>=ahora-GRACIA&&f.t<=ahora+VENTANA_ATIRO&&f.t!==tActual?" atiro":"")+(pasada?" pasada":"");
+    const falta=f.t-ahora;
+    h+='<div class="'+cls+'" '+(f.t===tActual?'id="minActual"':'')+'><div class="mh">'+fmtHHMM(f.t)+
+      '<span class="q">'+(f.t===tActual?"◀ AHORA":falta>0&&falta<=VENTANA_ATIRO?"en "+Math.ceil(falta/60)+" min":"")+'</span></div>'+
+      rs.map(function(r){
+        const e=estadoDe(r.dorsal), pres=!!llamado(r);
+        const chip=e&&e.estado==="sale"?'<span class="chip sale">✓ '+fmtHMS(e.horaMs)+'</span>':
+          e&&e.estado==="nosale"?'<span class="chip nosale">✗ no sale</span>':r.dns?'<span class="chip dns">DNS</span>':
+          btnLlamar(r,f,ahora)+(f.t<=ahora?'<button class="btn" data-a="sale" data-d="'+esc(r.dorsal)+'" style="padding:0.3rem 0.55rem">✓</button><button class="btnNo" data-a="nosale" data-d="'+esc(r.dorsal)+'" style="padding:0.3rem 0.5rem">✗</button>':'');
+        return '<div class="fila'+(pres&&!e?" pres":"")+'"><div class="d">'+esc(r.dorsal)+'</div>'+
+          '<div class="n"><b>'+esc(r.fullName)+'</b><span>'+esc(r.categoria||"")+(r.club?" · "+esc(r.club):"")+'</span></div>'+chip+'</div>';
+      }).join("")+'</div>';
+  });
+  return h;
+}
+function htmlSetup(){
+  const s=setup||{codigo:"",juez:""};
+  return '<header><div><div class="t">🏁 Salidas · Enduro Revolution</div><div class="sub">v'+APP_VER+'</div></div></header>'+
+    '<main><div class="card"><label>Código de acceso</label><input id="codigo" inputmode="numeric" value="'+esc(s.codigo)+'" placeholder="El mismo que la app de CH"/>'+
+    '<div class="mini" style="margin-top:0.3rem">Lo da el cronometrador (programa central → RMonitor → Configuración).'+
+    (codigoServidor?' ':'')+'</div>'+
+    '<label style="margin-top:0.8rem">Juez de salida (opcional)</label><input id="juez" value="'+esc(s.juez||"")+'" placeholder="Nombre"/>'+
+    '<div id="setupErr" class="banner b-bad" style="display:none;margin-top:0.7rem"></div>'+
+    '<button class="btnOk" data-a="guardarSetup" style="margin-top:0.9rem">Empezar</button></div>'+
+    '<div class="card"><div class="mini">Carrera publicada: <b>'+esc((live.config&&live.config.name)||"—")+'</b>'+
+    (live.config&&live.config.date?" · "+esc(live.config.date.split("-").reverse().join("/")):"")+'</div></div></main>';
+}
+let menuAbierto=false;
+function htmlMenu(){
+  return '<div class="card"><div style="display:grid;grid-gap:0.5rem">'+
+    '<button class="btn" data-a="tema">Tema: '+(tema==="claro"?"☀️ claro (sol)":tema==="oscuro"?"🌙 oscuro":"🌗 automático")+'</button>'+
+    '<button class="btn" data-a="exportar">⬇ Exportar salidas (CSV)</button>'+
+    '<button class="btn" data-a="limpiarParrilla">Quitar todas las marcas 📣 llamado</button>'+
+    '<button class="btn" data-a="config">Cambiar código / juez</button>'+
+    '<button class="btn" data-a="menu">Cerrar</button></div></div>';
+}
+let enSetup=!setup;
+function render(){
+  if(!window.__listo) return;
+  const root=document.getElementById("root");
+  if(enSetup){ if(!document.getElementById("codigo")) root.innerHTML=htmlSetup(); return; }
+  asegurarClave();
+  const foco=document.activeElement&&document.activeElement.id==="busca";
+  const pos=foco?document.activeElement.selectionStart:0;
+  root.innerHTML=htmlCabecera()+'<main>'+avisosCarrera()+(menuAbierto?htmlMenu():"")+(vista==="salida"?htmlSalida():htmlLista())+'</main>';
+  if(foco){ const b=document.getElementById("busca"); if(b){ b.focus(); try{b.setSelectionRange(pos,pos);}catch(e){} } }
+  tic();
+}
+// Cada 250 ms: reloj y cuenta atrás sin repintar todo. Si cambia la franja
+// que toca (o la ventana «a tiro»), repinta.
+let ultimaFirma="";
+function firma(){ const fs=franjas(), a=segDia(horaOficialMs()); const i=franjaActual(fs,a);
+  return i+"|"+Math.floor(a/60); }
+function tic(){
+  const r=document.getElementById("reloj"); if(r) r.textContent=fmtHMS(horaOficialMs());
+  const c=document.getElementById("cuenta"), ct=document.getElementById("cuentaTxt");
+  if(c&&ct){
+    const fs=franjas(), a=segDia(horaOficialMs()), i=franjaActual(fs,a);
+    if(i>=0){ const d=fs[i].t-a;
+      if(d>0){ ct.textContent="SALE EN"; c.textContent=fmtDur(Math.ceil(d)); c.className="cuenta "+(d<=10?"warn":""); }
+      else { ct.textContent="RETRASO"; c.textContent="+"+fmtDur(-d); c.className="cuenta bad"; } }
+  }
+}
+setInterval(function(){ if(!window.__listo||enSetup) return; tic(); const f=firma(); if(f!==ultimaFirma){ ultimaFirma=f; render(); } },250);
+
+// ── Acciones ──────────────────────────────────────────────────────────────
+document.addEventListener("click",function(ev){
+  const el=ev.target.closest?ev.target.closest("[data-a]"):null;
+  if(!el) return;
+  const a=el.getAttribute("data-a"), d=el.getAttribute("data-d");
+  if(a==="sale"){ ev.stopPropagation(); marcar(d,"sale"); toast("✓ #"+d+" sale "+fmtHMS(horaOficialMs())); }
+  else if(a==="nosale"){ ev.stopPropagation();
+    if(confirm("¿El #"+d+" NO sale?\n\nEl programa central lo marcará como DNS. Se puede deshacer.")){ marcar(d,"nosale"); toast("✗ #"+d+" no sale"); } }
+  else if(a==="deshacer"){ ev.stopPropagation(); marcar(d,null); toast("↺ #"+d+" sin confirmar"); }
+  else if(a==="salenTodos"){ const t=parseFloat(el.getAttribute("data-t")); const f=franjas().filter(function(x){return x.t===t;})[0];
+    if(f){ f.rs.filter(function(r){return !resuelto(r);}).forEach(function(r){ marcar(r.dorsal,"sale"); }); toast("✓ Salen "+f.rs.map(function(r){return "#"+r.dorsal;}).join(" ")); } }
+  else if(a==="llamar"){ ev.stopPropagation(); asegurarClave(); const k=String(d);
+    if(presentes.d[k]) delete presentes.d[k]; else { presentes.d[k]=horaOficialMs(); if(navigator.vibrate) try{navigator.vibrate(25);}catch(e){} }
+    save(LS_PRES,presentes); render(); }
+  else if(a==="vista"){ vista=el.getAttribute("data-v"); menuAbierto=false; render();
+    if(vista==="lista") setTimeout(function(){ const m=document.getElementById("minActual"); if(m&&m.scrollIntoView) m.scrollIntoView({block:"center"}); },50); }
+  else if(a==="menu"){ menuAbierto=!menuAbierto; render(); }
+  else if(a==="tema"){ tema=tema==="auto"?"claro":tema==="claro"?"oscuro":"auto"; try{localStorage.setItem(LS_TEMA,tema);}catch(e){} aplicarTema(); render(); }
+  else if(a==="config"){ menuAbierto=false; enSetup=true; document.getElementById("root").innerHTML=""; render(); }
+  else if(a==="cambiarCodigo"){ setup.codigo=codigoServidor; save(LS_SETUP,setup); escucharRemoto(); render(); }
+  else if(a==="limpiarParrilla"){ if(!confirm("¿Quitar todas las marcas 📣 llamado?")) return; presentes.d={}; save(LS_PRES,presentes); menuAbierto=false; render(); }
+  else if(a==="exportar"){ exportar(); }
+  else if(a==="guardarSetup"){
+    const c=document.getElementById("codigo").value.trim(), j=document.getElementById("juez").value.trim();
+    const err=document.getElementById("setupErr");
+    if(!c){ err.style.display="block"; err.textContent="Falta el código."; return; }
+    if(codigoServidor&&c!==codigoServidor){ err.style.display="block"; err.textContent="Ese código no es el de la carrera publicada."; return; }
+    setup={codigo:c,juez:j}; save(LS_SETUP,setup); enSetup=false; escucharRemoto(); sincronizar(); pantallaEncendida(); render();
+  }
+});
+document.addEventListener("input",function(ev){ if(ev.target&&ev.target.id==="busca"){ busca=ev.target.value; render(); } });
+
+function exportar(){
+  const fs=franjas(); const filas=[["hora_prevista","dorsal","piloto","categoria","estado","hora_real","retraso_s","juez"]];
+  fs.forEach(function(f){ f.rs.forEach(function(r){ const e=estadoDe(r.dorsal);
+    filas.push([fmtHHMM(f.t),r.dorsal,r.fullName,r.categoria||"",r.dns?"DNS":e?e.estado:"",e&&e.horaMs?fmtHMS(e.horaMs):"",
+      e&&e.estado==="sale"?Math.round(segDia(e.horaMs)-r.startSecs):"",e?e.juez||"":""]); }); });
+  const csv="﻿"+filas.map(function(f){return f.map(function(x){return '"'+String(x).replace(/"/g,'""')+'"';}).join(";");}).join("\r\n");
+  const nombre="salidas_"+((live.config&&live.config.name)||"carrera").replace(/\s+/g,"_")+".csv";
+  const blob=new Blob([csv],{type:"text/csv"});
+  try{ if(navigator.canShare&&navigator.canShare({files:[new File([blob],nombre)]})){ navigator.share({files:[new File([blob],nombre,{type:"text/csv"})],title:nombre}); return; } }catch(e){}
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=nombre; document.body.appendChild(a); a.click(); a.remove();
+}
+
+// ── Arranque ──────────────────────────────────────────────────────────────
+aplicarTema();
+window.__listo=true;
+if(setup){ escucharRemoto(); pantallaEncendida(); }
+render();
+if("serviceWorker" in navigator){ try{ navigator.serviceWorker.register("./sw.js").catch(function(){}); }catch(e){} }
+</script>
+</body>
+</html>

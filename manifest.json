@@ -1,0 +1,16 @@
+{
+  "id": "/salidas/",
+  "name": "Salidas · Enduro Revolution",
+  "short_name": "Salidas",
+  "description": "Juez de salida: confirmar las salidas de cada minuto y llamar a los pilotos",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0c0c0f",
+  "theme_color": "#c81e1e",
+  "icons": [
+    {"src": "./icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "./icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"}
+  ]
+}
